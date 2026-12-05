@@ -13,16 +13,16 @@ The application will initially operate primarily as a read-only dashboard, displ
 
 Depending on the available Linux interfaces and hardware support, the application will display information such as:
 
-* CPU model and usage
-* CPU temperature
-* GPU information and usage
-* Which GPU is currently active
-* GPU temperature
-* Fan RPM
-* Current fan or thermal mode
-* Battery charge level
-* Battery charging state
-* Battery charge limit
+* CPU model and usage ✓
+* CPU temperature ✓
+* GPU information and usage 𐄂
+* Which GPU is currently active 𐄂
+* GPU temperature ✓
+* Fan RPM ✓
+* Current fan or thermal mode ✓
+* Battery charge level ✓
+* Battery charging state ✓
+* Battery charge limit ✓
 * Other relevant hardware information exposed by the system
 
 The implementation would use existing Linux interfaces and system facilities wherever possible instead of accessing hardware directly. The exact information available will depend on the hardware and drivers of the target laptop.
@@ -37,19 +37,19 @@ The exact functionality will depend on what the laptop's hardware and Linux driv
 
 Potential controls:
 
-* Keyboard backlight on/off
-* Keyboard backlight brightness
-* RGB lighting, if supported
-* Lighting effects
-* Lighting speed
-* Manual fan curves, if safely supported
-* Fan speed monitoring
-* Temperature-based fan control
-* Integrated/dedicated GPU mode
-* GPU power state
-* GPU performance settings
-* GPU monitoring
-* GPU power limits, where supported
+* Keyboard backlight on/off ✓
+* Keyboard backlight brightness ✓
+* RGB lighting, if supported 𐄂
+* Lighting effects 𐄂
+* Lighting speed 𐄂
+* Manual fan curves, if safely supported 𐄂
+* Fan speed monitoring ✓
+* Temperature-based fan control 𐄂
+* Integrated/dedicated GPU mode ✓
+* GPU power state ✓
+* GPU performance settings 𐄂
+* GPU monitoring 𐄂
+* GPU power limits, where supported 𐄂
 
 Not every feature is expected to be available on the target device.
 
@@ -121,14 +121,14 @@ The GUI will act primarily as a frontend for the existing hardware and profile f
 
 The GUI may provide:
 
-* Hardware monitoring
-* Fan and temperature information
-* Performance mode selection
-* GPU controls
-* Keyboard and RGB controls
-* Profile selection
-* Custom profile management
-* Notifications for unsupported features
+* Hardware monitoring ✓
+* Fan and temperature information ✓
+* Performance mode selection ✓
+* GPU controls ✓
+* Keyboard and RGB controls 𐄂
+* Profile selection ✓
+* Custom profile management 𐄂
+* Notifications for unsupported features ✓
 
 The final GUI will depend on which functionality is successfully implemented during the earlier stages of the project.
 

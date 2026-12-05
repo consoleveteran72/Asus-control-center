@@ -1,6 +1,8 @@
 use std::fs;
 use std::io::ErrorKind;  
 use std::path::Path;
+use system_shutdown::reboot;
+use std::io;
 
 pub struct Gpu {
     device: String,
@@ -15,6 +17,8 @@ pub const PROFILE_CHOICES_PATH: &str = "/sys/firmware/acpi/platform_profile_choi
 pub const ARMOURY_PATH: &str = "/sys/class/firmware-attributes/asus-armoury/attributes";
 pub const ASUS_PLATFORM_PATH: &str = "/sys/devices/platform/asus-nb-wmi";
 pub const KBD_LED_PATH: &str = "/sys/class/leds/asus::kbd_backlight";
+pub const CPU_INFO: &str = "/proc/cpuinfo";
+pub const ASUSD_CUSTOM_FAN_PATH: &str = "/etc/asusd/fan_curves.ron";
 
 pub fn read_file(path: &str) -> Option<String> {
     fs::read_to_string(path)
@@ -364,6 +368,11 @@ pub fn gpu_mode(mode: &str) -> Result<(), String> {
             write_file(&disable, "0")?;                       
             if let Some(m) = &mux { write_file(m, "1")?; }    
             Ok(())
+
+            /*match reboot() {
+                Ok(_) => println!("Rebooting ..."),
+                Err(error) => eprintln!("Failed to reboot: {}", error),
+            }*/
         }
         "dgpu" => {
             write_file(&disable, "0")?;                       
@@ -385,3 +394,137 @@ pub fn set_battery_charge_limit(limit: u32) -> Result<(), String> {
         write_file(path, &limit.to_string())
     }
 }
+
+pub fn parse_cpu_model_name(cpuinfo: &str) -> Option<String> {
+    for line in cpuinfo.lines() {
+        if let Some((key, value)) = line.split_once(':') {
+            if key.trim().eq_ignore_ascii_case("model name") {
+                return Some(value.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+pub enum Profile {
+    Balanced,
+    Performance,
+    Quiet,
+}
+
+impl Profile {
+    fn key(self) -> &'static str {
+        match self {
+            Profile::Balanced => "balanced",
+            Profile::Performance => "performance",
+            Profile::Quiet => "quiet",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FanKind {
+    Cpu,
+    Gpu,
+}
+
+impl FanKind {
+    fn key(self) -> &'static str {
+        match self {
+            FanKind::Cpu => "CPU",
+            FanKind::Gpu => "GPU",
+        }
+    }
+}
+
+fn pct_to_pwm_u8(pct: f64) -> u8 {
+    let clamped = pct.clamp(0.0, 100.0);
+    ((clamped / 100.0) * 255.0).round() as u8
+}
+
+fn format_tuple_u8(vals: &[u8; 8]) -> String {
+    format!(
+        "({}, {}, {}, {}, {}, {}, {}, {})",
+        vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7]
+    )
+}
+
+
+pub fn update_fan_curve_row<P: AsRef<Path>>(
+    ron_path: P,
+    profile: Profile,
+    fan: FanKind,
+    pwm_percent: &[f64; 8],
+    temps: &[u8; 8],
+) -> io::Result<()> {
+    let content = fs::read_to_string(&ron_path)?;
+    let pwm_bytes: [u8; 8] = pwm_percent.map(pct_to_pwm_u8);
+    let new_pwm_line = format!("pwm: {},", format_tuple_u8(&pwm_bytes));
+    let new_temp_line = format!("temp: {},", format_tuple_u8(temps));
+
+    let profile_header = format!("{}: [", profile.key());
+    let fan_marker = format!("fan: {},", fan.key());
+
+    let lines: Vec<String> = content.lines().map(|l| l.to_string()).collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+
+    let mut in_target_profile = false;
+    let mut in_target_fan_block = false;
+    let mut bracket_depth: isize = 0;
+
+    for line in lines {
+        let trimmed = line.trim();
+
+        if !in_target_profile && trimmed.starts_with(&profile_header) {
+            in_target_profile = true;
+            bracket_depth = 1;
+            out.push(line);
+            continue;
+        }
+
+        if in_target_profile {
+            // Track `[` and `]` to detect the end of this profile's list
+            let opens = trimmed.chars().filter(|&c| c == '[').count() as isize;
+            let closes = trimmed.chars().filter(|&c| c == ']').count() as isize;
+            bracket_depth += opens - closes;
+
+            if trimmed == fan_marker {
+                in_target_fan_block = true;
+                out.push(line);
+                continue;
+            }
+
+            if in_target_fan_block {
+                if trimmed.starts_with("pwm:") {
+                    let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                    out.push(format!("{indent}{new_pwm_line}"));
+                    continue;
+                }
+                if trimmed.starts_with("temp:") {
+                    let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                    out.push(format!("{indent}{new_temp_line}"));
+                    continue;
+                }
+                if trimmed.starts_with(')') {
+                    in_target_fan_block = false;
+                }
+            }
+
+            if bracket_depth <= 0 {
+                in_target_profile = false;
+                in_target_fan_block = false;
+            }
+        }
+
+        out.push(line);
+    }
+
+    let mut updated = out.join("\n");
+    if content.ends_with('\n') {
+        updated.push('\n');
+    }
+
+    fs::write(ron_path, updated)
+}
+
+

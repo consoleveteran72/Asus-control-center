@@ -1,9 +1,9 @@
 use Asus_control_center::{
-    find_hwmon, find_nvme_hwmons, gpu_mode, kbd_set_brightness, read_battery, read_fan_rpm,
-    read_file, read_number, read_profile, read_temperature, set_battery_charge_limit,
-    set_profile, BATTERY_PATH, PROFILE_CHOICES_PATH,
+    ASUSD_CUSTOM_FAN_PATH, BATTERY_PATH, CPU_INFO, FanKind, Profile,
+    PROFILE_CHOICES_PATH, find_hwmon, find_nvme_hwmons, gpu_mode, kbd_set_brightness, parse_cpu_model_name, read_battery, read_fan_rpm, read_file, read_number, read_profile, read_temperature, set_battery_charge_limit, set_profile, update_fan_curve_row,
 };
 use eframe::egui;
+
 
 fn fmt_opt_f64(val: Option<f64>, unit: &str) -> String {
     match val {
@@ -19,7 +19,35 @@ fn fmt_opt_u64(val: Option<u64>, unit: &str) -> String {
     }
 }
 
+fn temp_row(ui: &mut egui::Ui, values: &mut [u8; 8], lo: u8, hi: u8) {
+    for i in 0..8 {
+        let min = if i == 0 { lo } else { values[i - 1].saturating_add(1) };
+        let max = if i == 7 { hi } else { values[i + 1].saturating_sub(1) };
+        ui.add(
+            egui::DragValue::new(&mut values[i])
+                .range(min..=max.max(min)) // .clamp_range(...) on egui < 0.26
+                .suffix(" °C")
+                .speed(1.0),
+        );
+    }
+}
+
+fn pwm_pct_row(ui: &mut egui::Ui, values: &mut [f64; 8]) {
+    for i in 0..8 {
+        let min = if i == 0 { 0.0 } else { values[i - 1] + 1.0 };
+        let max = if i == 7 { 100.0 } else { values[i + 1] - 1.0 };
+        ui.add(
+            egui::DragValue::new(&mut values[i])
+                .range(min..=max.max(min))
+                .suffix(" %")
+                .fixed_decimals(0)
+                .speed(1.0),
+        );
+    }
+}
+
 struct LaptopInfo {
+    cpu_info: String,
     cpu_temp: Option<f64>,
     gpu_temp: Option<f64>,
     cpu_fan: Option<u64>,
@@ -28,6 +56,7 @@ struct LaptopInfo {
     ssd1_temp: Option<f64>,
     ssd2_temp: Option<f64>,
     battery: Option<u64>,
+    battery_status: String,
     profile: String,
 }
 
@@ -38,6 +67,9 @@ fn read_laptop_info() -> LaptopInfo {
     let nvme_devices = find_nvme_hwmons();
 
     LaptopInfo {
+        cpu_info: parse_cpu_model_name(&read_file(CPU_INFO).unwrap_or_else(|| "N/A".to_string()))
+            .unwrap_or_else(|| "N/A".to_string()),
+            
         cpu_temp: cpu_hwmon
             .as_deref()
             .and_then(|h| read_temperature(h, "temp1_input")),
@@ -61,6 +93,7 @@ fn read_laptop_info() -> LaptopInfo {
             .get(1)
             .and_then(|h| read_temperature(h, "temp1_input")),
         battery: read_battery(),
+        battery_status: read_file(&format!("{BATTERY_PATH}/status")).unwrap_or_else(|| "unknown".to_string()),
         profile: read_profile().unwrap_or_else(|| "unknown".to_string()),
     }
 }
@@ -75,6 +108,8 @@ struct ControlGui {
 
     status_text: String,
     status_is_error: bool,
+    fan_pwm_prc: [f64; 8],
+    fan_temps: [u8; 8],
 }
 
 impl ControlGui {
@@ -91,6 +126,8 @@ impl ControlGui {
             kbd_brightness_input: "2".to_string(),
             status_text: "Ready.".to_string(),
             status_is_error: false,
+            fan_pwm_prc: [0.0, 18.0, 36.0, 54.0, 72.0, 90.0, 100.0, 100.0],
+            fan_temps: [30, 40, 50, 60, 70, 80, 90, 100],
         }
     }
 
@@ -124,6 +161,11 @@ impl eframe::App for ControlGui {
                         .num_columns(2)
                         .spacing([16.0, 6.0])
                         .show(ui, |ui| {
+
+                            ui.label("CPU Model:");
+                            ui.label(&self.info.cpu_info);
+                            ui.end_row();
+
                             ui.label("CPU Temp:");
                             ui.label(fmt_opt_f64(self.info.cpu_temp, " °C"));
                             ui.end_row();
@@ -154,6 +196,10 @@ impl eframe::App for ControlGui {
 
                             ui.label("Battery:");
                             ui.label(fmt_opt_u64(self.info.battery, "%"));
+                            ui.end_row();
+
+                            ui.label("Battery Status:");
+                            ui.label(&self.info.battery_status);
                             ui.end_row();
 
                             ui.label("Profile:");
@@ -237,6 +283,35 @@ impl eframe::App for ControlGui {
                             }
                         }
                     });
+
+                    ui.add_space(8.0);
+
+                    egui::Grid::new("fan_curve_grid")
+                        .num_columns(9)
+                        .spacing([6.0, 6.0])
+                        .show(ui, |ui| {
+                            ui.label("Temp:");
+                            temp_row(ui, &mut self.fan_temps, 0, 110);
+                            ui.end_row();
+
+                            ui.label("PWM:");
+                            pwm_pct_row(ui, &mut self.fan_pwm_prc);
+                            ui.end_row();
+                        });
+
+                    if ui.button("Set").clicked() {
+                        let mut prf = Profile::Balanced;
+                        if self.info.profile == "performance" {
+                            prf = Profile::Performance;
+                        } else if self.info.profile == "balanced" {
+                            prf = Profile::Balanced;
+                        } else if self.info.profile == "quiet" {
+                            prf = Profile::Quiet;
+                        }
+                        let _ = update_fan_curve_row(ASUSD_CUSTOM_FAN_PATH, prf, FanKind::Cpu,
+                                                    &self.fan_pwm_prc, &self.fan_temps);
+                    }
+
                 });
             });
 
