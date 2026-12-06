@@ -110,6 +110,7 @@ struct ControlGui {
     status_is_error: bool,
     fan_pwm_prc: [f64; 8],
     fan_temps: [u8; 8],
+    fan_kind: FanKind,
 }
 
 impl ControlGui {
@@ -128,6 +129,7 @@ impl ControlGui {
             status_is_error: false,
             fan_pwm_prc: [0.0, 18.0, 36.0, 54.0, 72.0, 90.0, 100.0, 100.0],
             fan_temps: [30, 40, 50, 60, 70, 80, 90, 100],
+            fan_kind: FanKind::Cpu,
         }
     }
 
@@ -298,6 +300,21 @@ impl eframe::App for ControlGui {
                             pwm_pct_row(ui, &mut self.fan_pwm_prc);
                             ui.end_row();
                         });
+                    
+                    ui.add_space(4.0);
+
+                    ui.horizontal(|ui| {
+                        ui.label("Fan:");
+                        egui::ComboBox::from_id_salt("fan_kind_select") // .from_id_source(...) on egui < 0.29
+                            .selected_text(match self.fan_kind {
+                                FanKind::Cpu => "CPU",
+                                FanKind::Gpu => "GPU",
+                            })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.fan_kind, FanKind::Cpu, "CPU");
+                                ui.selectable_value(&mut self.fan_kind, FanKind::Gpu, "GPU");
+                            });
+                    });
 
                     if ui.button("Set").clicked() {
                         let mut prf = Profile::Balanced;
@@ -308,7 +325,7 @@ impl eframe::App for ControlGui {
                         } else if self.info.profile == "quiet" {
                             prf = Profile::Quiet;
                         }
-                        let _ = update_fan_curve_row(ASUSD_CUSTOM_FAN_PATH, prf, FanKind::Cpu,
+                        let _ = update_fan_curve_row(ASUSD_CUSTOM_FAN_PATH, prf, self.fan_kind,
                                                     &self.fan_pwm_prc, &self.fan_temps);
                     }
 
