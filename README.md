@@ -64,7 +64,7 @@ Profiles will provide a way to combine several hardware and system settings into
 
 Example profiles:
 
-#### Quiet
+#### Quiet ✓
 
 Possible settings:
 
@@ -74,7 +74,7 @@ Possible settings:
 * Reduced keyboard lighting
 * Battery-saving settings
 
-#### Balanced
+#### Balanced ✓
 
 A general-purpose configuration:
 
@@ -83,7 +83,7 @@ A general-purpose configuration:
 * Normal GPU behavior
 * Moderate power consumption
 
-#### Performance
+#### Performance ✓
 
 Possible settings:
 
@@ -93,7 +93,7 @@ Possible settings:
 * Higher performance power settings
 * Full keyboard lighting
 
-#### Custom Profiles
+#### Custom Profiles Kinda
 
 Users would be able to create their own profiles.
 
@@ -127,7 +127,7 @@ The GUI may provide:
 * GPU controls ✓
 * Keyboard and RGB controls 𐄂
 * Profile selection ✓
-* Custom profile management 𐄂
+* Custom profile management ✓
 * Notifications for unsupported features ✓
 
 The final GUI will depend on which functionality is successfully implemented during the earlier stages of the project.
