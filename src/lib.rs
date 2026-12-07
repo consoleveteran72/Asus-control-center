@@ -456,11 +456,13 @@ pub fn update_fan_curve_row<P: AsRef<Path>>(
     fan: FanKind,
     pwm_percent: &[f64; 8],
     temps: &[u8; 8],
+    enabled: bool,
 ) -> io::Result<()> {
     let content = fs::read_to_string(&ron_path)?;
     let pwm_bytes: [u8; 8] = pwm_percent.map(pct_to_pwm_u8);
     let new_pwm_line = format!("pwm: {},", format_tuple_u8(&pwm_bytes));
     let new_temp_line = format!("temp: {},", format_tuple_u8(temps));
+    let new_enabled_line = format!("enabled: {enabled},");
 
     let profile_header = format!("{}: [", profile.key());
     let fan_marker = format!("fan: {},", fan.key());
@@ -483,7 +485,6 @@ pub fn update_fan_curve_row<P: AsRef<Path>>(
         }
 
         if in_target_profile {
-            // Track `[` and `]` to detect the end of this profile's list
             let opens = trimmed.chars().filter(|&c| c == '[').count() as isize;
             let closes = trimmed.chars().filter(|&c| c == ']').count() as isize;
             bracket_depth += opens - closes;
@@ -505,6 +506,13 @@ pub fn update_fan_curve_row<P: AsRef<Path>>(
                     out.push(format!("{indent}{new_temp_line}"));
                     continue;
                 }
+
+                if trimmed.starts_with("enabled:") {
+                    let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                    out.push(format!("{indent}{new_enabled_line}"));
+                    continue;
+                }
+                
                 if trimmed.starts_with(')') {
                     in_target_fan_block = false;
                 }

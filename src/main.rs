@@ -111,6 +111,7 @@ struct ControlGui {
     fan_pwm_prc: [f64; 8],
     fan_temps: [u8; 8],
     fan_kind: FanKind,
+    fan_enabled: bool,
 }
 
 impl ControlGui {
@@ -130,6 +131,7 @@ impl ControlGui {
             fan_pwm_prc: [0.0, 18.0, 36.0, 54.0, 72.0, 90.0, 100.0, 100.0],
             fan_temps: [30, 40, 50, 60, 70, 80, 90, 100],
             fan_kind: FanKind::Cpu,
+            fan_enabled: true,
         }
     }
 
@@ -314,6 +316,8 @@ impl eframe::App for ControlGui {
                                 ui.selectable_value(&mut self.fan_kind, FanKind::Cpu, "CPU");
                                 ui.selectable_value(&mut self.fan_kind, FanKind::Gpu, "GPU");
                             });
+                        
+                        ui.checkbox(&mut self.fan_enabled, "Enabled");
                     });
 
                     if ui.button("Set").clicked() {
@@ -326,7 +330,7 @@ impl eframe::App for ControlGui {
                             prf = Profile::Quiet;
                         }
                         let _ = update_fan_curve_row(ASUSD_CUSTOM_FAN_PATH, prf, self.fan_kind,
-                                                    &self.fan_pwm_prc, &self.fan_temps);
+                                                    &self.fan_pwm_prc, &self.fan_temps, self.fan_enabled);
                     }
 
                 });
