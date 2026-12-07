@@ -39,12 +39,12 @@ Potential controls:
 
 * Keyboard backlight on/off ✓
 * Keyboard backlight brightness ✓
-* RGB lighting, if supported 𐄂
+* RGB lighting, if supported 𐄂 (not supported)
 * Lighting effects 𐄂
 * Lighting speed 𐄂
-* Manual fan curves, if safely supported 𐄂
+* Manual fan curves, if safely supported ✓
 * Fan speed monitoring ✓
-* Temperature-based fan control 𐄂
+* Temperature-based fan control ✓ 
 * Integrated/dedicated GPU mode ✓
 * GPU power state ✓
 * GPU performance settings 𐄂
@@ -93,7 +93,7 @@ Possible settings:
 * Higher performance power settings
 * Full keyboard lighting
 
-#### Custom Profiles Kinda
+#### Custom Profiles
 
 Users would be able to create their own profiles.
 
